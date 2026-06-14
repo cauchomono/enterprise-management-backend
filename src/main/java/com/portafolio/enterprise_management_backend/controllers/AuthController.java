@@ -36,9 +36,7 @@ public class AuthController {
                         content = @Content(mediaType = "application/json", 
                                           schema = @Schema(implementation = AuthResponse.class))),
             @ApiResponse(responseCode = "401", 
-                        description = "Credenciales inválidas o usuario inactivo"),
-            @ApiResponse(responseCode = "404", 
-                        description = "Usuario no encontrado")
+                        description = "Credenciales inválidas o usuario inactivo")
     })
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest loginRequest) {
         try {
