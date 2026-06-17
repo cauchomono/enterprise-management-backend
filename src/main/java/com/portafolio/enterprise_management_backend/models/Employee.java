@@ -42,4 +42,7 @@ public class Employee {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "dept_id", nullable = false)
     private Department department;
+
+    @OneToOne(fetch = FetchType.LAZY, mappedBy = "employee")
+    private User user;
 }
