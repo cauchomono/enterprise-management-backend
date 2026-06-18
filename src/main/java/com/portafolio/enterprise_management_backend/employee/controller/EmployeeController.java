@@ -1,11 +1,9 @@
 package com.portafolio.enterprise_management_backend.employee.controller;
 
-import com.portafolio.enterprise_management_backend.employee.dto.EmployeeDto;
-import com.portafolio.enterprise_management_backend.employee.model.Employee;
+import com.portafolio.enterprise_management_backend.employee.dto.EmployeeRequest;
+import com.portafolio.enterprise_management_backend.employee.dto.EmployeeResponse;
 import com.portafolio.enterprise_management_backend.employee.service.EmployeeService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,109 +27,74 @@ public class EmployeeController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('MANAGE_EMPLOYEES')")
-    @Operation(summary = "Obtener todos los empleados", 
-               description = "Obtiene la lista de todos los empleados activos")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", 
-                        description = "Lista de empleados obtenida exitosamente"),
-            @ApiResponse(responseCode = "403", 
-                        description = "Acceso denegado - se requiere permiso MANAGE_EMPLOYEES")
+    @Operation(summary = "Listar empleados activos")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
-    public ResponseEntity<List<Employee>> getAllEmployees() {
-        List<Employee> employees = employeeService.getAllEmployees();
-        return ResponseEntity.ok(employees);
+    public ResponseEntity<List<EmployeeResponse>> getAllEmployees() {
+        return ResponseEntity.ok(employeeService.getAllEmployees());
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('MANAGE_EMPLOYEES')")
-    @Operation(summary = "Obtener empleado por ID", 
-               description = "Obtiene los detalles de un empleado específico")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", 
-                        description = "Empleado encontrado", 
-                        content = @Content(mediaType = "application/json", 
-                                          schema = @Schema(implementation = Employee.class))),
-            @ApiResponse(responseCode = "404", 
-                        description = "Empleado no encontrado"),
-            @ApiResponse(responseCode = "403", 
-                        description = "Acceso denegado - se requiere permiso MANAGE_EMPLOYEES")
+    @Operation(summary = "Obtener empleado por ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "404", description = "Not Found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
-    public ResponseEntity<Employee> getEmployeeById(@PathVariable Long id) {
-        try {
-            Employee employee = employeeService.getEmployeeById(id);
-            return ResponseEntity.ok(employee);
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+    public ResponseEntity<EmployeeResponse> getEmployeeById(@PathVariable Long id) {
+        return ResponseEntity.ok(employeeService.getEmployeeById(id));
     }
 
     @PostMapping
     @PreAuthorize("hasAuthority('MANAGE_EMPLOYEES')")
-    @Operation(summary = "Crear nuevo empleado", 
-               description = "Crea un nuevo registro de empleado con los datos proporcionados")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", 
-                        description = "Empleado creado exitosamente", 
-                        content = @Content(mediaType = "application/json", 
-                                          schema = @Schema(implementation = Employee.class))),
-            @ApiResponse(responseCode = "400", 
-                        description = "Datos inválidos"),
-            @ApiResponse(responseCode = "403", 
-                        description = "Acceso denegado - se requiere permiso MANAGE_EMPLOYEES")
+    @Operation(summary = "Crear nuevo empleado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Created"),
+            @ApiResponse(responseCode = "404", description = "Department not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
-    public ResponseEntity<Employee> createEmployee(@RequestBody EmployeeDto dto) {
-        try {
-            Employee employee = employeeService.createEmployee(dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(employee);
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
+    public ResponseEntity<EmployeeResponse> createEmployee(@RequestBody EmployeeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(employeeService.createEmployee(request));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('MANAGE_EMPLOYEES')")
-    @Operation(summary = "Actualizar empleado", 
-               description = "Actualiza los datos de un empleado existente")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", 
-                        description = "Empleado actualizado exitosamente", 
-                        content = @Content(mediaType = "application/json", 
-                                          schema = @Schema(implementation = Employee.class))),
-            @ApiResponse(responseCode = "404", 
-                        description = "Empleado no encontrado"),
-            @ApiResponse(responseCode = "400", 
-                        description = "Datos inválidos"),
-            @ApiResponse(responseCode = "403", 
-                        description = "Acceso denegado - se requiere permiso MANAGE_EMPLOYEES")
+    @Operation(summary = "Actualizar empleado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "404", description = "Employee or Department not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
-    public ResponseEntity<Employee> updateEmployee(@PathVariable Long id, 
-                                                    @RequestBody EmployeeDto dto) {
-        try {
-            Employee employee = employeeService.updateEmployee(id, dto);
-            return ResponseEntity.ok(employee);
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+    public ResponseEntity<EmployeeResponse> updateEmployee(@PathVariable Long id,
+                                                           @RequestBody EmployeeRequest request) {
+        return ResponseEntity.ok(employeeService.updateEmployee(id, request));
     }
 
-    @DeleteMapping("/{id}")
+    @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasAuthority('MANAGE_EMPLOYEES')")
-    @Operation(summary = "Desactivar empleado", 
-               description = "Desactiva un empleado (soft delete) estableciendo is_active = false")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", 
-                        description = "Empleado desactivado exitosamente"),
-            @ApiResponse(responseCode = "404", 
-                        description = "Empleado no encontrado"),
-            @ApiResponse(responseCode = "403", 
-                        description = "Acceso denegado - se requiere permiso MANAGE_EMPLOYEES")
+    @Operation(summary = "Desactivar empleado (soft delete)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Deactivated"),
+            @ApiResponse(responseCode = "404", description = "Not Found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<Void> deactivateEmployee(@PathVariable Long id) {
-        try {
-            employeeService.deactivateEmployee(id);
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        employeeService.deactivateEmployee(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/activate")
+    @PreAuthorize("hasAuthority('MANAGE_EMPLOYEES')")
+    @Operation(summary = "Reactivar empleado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Reactivated"),
+            @ApiResponse(responseCode = "404", description = "Not Found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
+    })
+    public ResponseEntity<EmployeeResponse> activateEmployee(@PathVariable Long id) {
+        return ResponseEntity.ok(employeeService.activateEmployee(id));
     }
 }
