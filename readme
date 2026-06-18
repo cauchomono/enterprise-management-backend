@@ -1,0 +1,10 @@
+architecture: It is layer architecture because is a simple app that doen't going to grow up. Hexagonal arquitecture is complicated and could create over-engenieering
+Auth - It is only for testing
+    1. Password at least 8 characteres. It must include at least:
+         1 capital letter
+         1 lower letter
+         1 number
+         1 special character: !	@ # $ % * ? _ -
+         Not blank spaces
+
+    2. Only 3 attempts per user or blocked account
