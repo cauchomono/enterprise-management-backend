@@ -1,20 +1,17 @@
 package com.portafolio.enterprise_management_backend.auth.controller;
 
 import com.portafolio.enterprise_management_backend.auth.dto.AuthResponse;
+import com.portafolio.enterprise_management_backend.auth.dto.ChangePasswordRequest;
 import com.portafolio.enterprise_management_backend.auth.dto.LoginRequest;
 import com.portafolio.enterprise_management_backend.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -28,22 +25,33 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Autenticación de usuario", 
-               description = "Valida las credenciales del usuario y genera un token JWT")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", 
-                        description = "Autenticación exitosa", 
-                        content = @Content(mediaType = "application/json", 
-                                          schema = @Schema(implementation = AuthResponse.class))),
-            @ApiResponse(responseCode = "401", 
-                        description = "Credenciales inválidas o usuario inactivo")
+    @Operation(summary = "Autenticación de usuario")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "401", description = "Invalid credentials"),
+            @ApiResponse(responseCode = "429", description = "Too many requests")
     })
-    public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest loginRequest) {
-        try {
-            AuthResponse response = authService.login(loginRequest);
-            return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
+    public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest loginRequest,
+                                              HttpServletRequest request) {
+        return ResponseEntity.ok(authService.login(loginRequest, extractClientIp(request)));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Cambio de contraseña")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Password changed"),
+            @ApiResponse(responseCode = "401", description = "Wrong current password")
+    })
+    public ResponseEntity<Void> changePassword(@RequestBody ChangePasswordRequest request,
+                                               Authentication authentication) {
+        authService.changePassword(request, authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    private String extractClientIp(HttpServletRequest request) {
+        String xForwardedFor = request.getHeader("X-Forwarded-For");
+        return (xForwardedFor != null && !xForwardedFor.isBlank())
+                ? xForwardedFor.split(",")[0].trim()
+                : request.getRemoteAddr();
     }
 }

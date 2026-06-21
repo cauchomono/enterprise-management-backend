@@ -1,18 +1,23 @@
 package com.portafolio.enterprise_management_backend.auth.service;
 
-import com.portafolio.enterprise_management_backend.user.model.User;
-import com.portafolio.enterprise_management_backend.user.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
- 
 import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Date;
+import java.util.List;
+import java.util.stream.Collectors;
 
+@Slf4j
 @Component
 public class JwtTokenProvider {
 
@@ -22,58 +27,56 @@ public class JwtTokenProvider {
     @Value("${jwt.expiration:86400000}")
     private long jwtExpirationMs;
 
-    private final UserRepository userRepository;
-
-    public JwtTokenProvider(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
-
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes());
     }
 
-    public String generateToken(String email) {
+    public String generateToken(String email, Collection<? extends GrantedAuthority> authorities) {
+        String authClaim = authorities.stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.joining(","));
 
-        Instant now = Instant.now(); 
-
+        Instant now = Instant.now();
         return Jwts.builder()
-        .subject(email)
-        .issuedAt(Date.from(now))
-        .expiration(Date.from(now.plusMillis(jwtExpirationMs)))
-        .signWith(getSigningKey()) 
-        .compact();
+                .subject(email)
+                .claim("authorities", authClaim)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(jwtExpirationMs)))
+                .signWith(getSigningKey())
+                .compact();
     }
 
     public String getUserEmailFromToken(String token) {
-        try {
-            Claims claims = Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
-            return claims.getSubject();
-        } catch (Exception e) {
-            return null;
-        }
+        return parseClaims(token).getSubject();
+    }
+
+    public List<SimpleGrantedAuthority> getAuthoritiesFromToken(String token) {
+        String authClaim = parseClaims(token).get("authorities", String.class);
+        if (authClaim == null || authClaim.isBlank()) return List.of();
+        return Arrays.stream(authClaim.split(","))
+                .map(SimpleGrantedAuthority::new)
+                .collect(Collectors.toList());
     }
 
     public boolean validateToken(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token);
+            parseClaims(token);
             return true;
         } catch (Exception e) {
+            log.warn("JWT validation failed: {} — {}", e.getClass().getSimpleName(), e.getMessage());
             return false;
         }
     }
 
-    public User getUserFromToken(String token) {
-        String email = getUserEmailFromToken(token);
-        if (email != null) {
-            return userRepository.findByEmail(email).orElse(null);
-        }
-        return null;
+    public long getExpirationMs() {
+        return jwtExpirationMs;
+    }
+
+    private Claims parseClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
     }
 }

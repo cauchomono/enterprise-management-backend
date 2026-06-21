@@ -9,11 +9,13 @@ import com.portafolio.enterprise_management_backend.employee.repository.Employee
 import com.portafolio.enterprise_management_backend.exception.DepartmentNotFoundException;
 import com.portafolio.enterprise_management_backend.exception.EmployeeNotFoundException;
 import com.portafolio.enterprise_management_backend.user.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class EmployeeService {
@@ -33,7 +35,10 @@ public class EmployeeService {
     public EmployeeResponse getEmployeeById(Long id) {
         return employeeRepository.findById(id)
                 .map(this::toResponse)
-                .orElseThrow(() -> new EmployeeNotFoundException(id));
+                .orElseThrow(() -> {
+                    log.warn("Employee not found with id {}", id);
+                    return new EmployeeNotFoundException(id);
+                });
     }
 
     public List<EmployeeResponse> getAllEmployees() {
@@ -45,7 +50,10 @@ public class EmployeeService {
     @Transactional
     public EmployeeResponse createEmployee(EmployeeRequest request) {
         Department department = departmentRepository.findById(request.getDeptId())
-                .orElseThrow(() -> new DepartmentNotFoundException(request.getDeptId()));
+                .orElseThrow(() -> {
+                    log.warn("Department not found with id {} on create", request.getDeptId());
+                    return new DepartmentNotFoundException(request.getDeptId());
+                });
 
         Employee employee = new Employee();
         employee.setName(request.getName());
@@ -53,48 +61,63 @@ public class EmployeeService {
         employee.setDepartment(department);
         employee.setIsActive(true);
 
-        return toResponse(employeeRepository.save(employee));
+        Employee saved = employeeRepository.save(employee);
+        log.info("Employee created with id {}", saved.getId());
+        return toResponse(saved);
     }
 
     @Transactional
     public EmployeeResponse updateEmployee(Long id, EmployeeRequest request) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new EmployeeNotFoundException(id));
+                .orElseThrow(() -> {
+                    log.warn("Employee not found with id {} on update", id);
+                    return new EmployeeNotFoundException(id);
+                });
 
         Department department = departmentRepository.findById(request.getDeptId())
-                .orElseThrow(() -> new DepartmentNotFoundException(request.getDeptId()));
+                .orElseThrow(() -> {
+                    log.warn("Department not found with id {} on update employee {}", request.getDeptId(), id);
+                    return new DepartmentNotFoundException(request.getDeptId());
+                });
 
         employee.setName(request.getName());
         employee.setPosition(request.getPosition());
         employee.setDepartment(department);
 
+        log.info("Employee {} updated", id);
         return toResponse(employeeRepository.save(employee));
     }
 
     @Transactional
     public void deactivateEmployee(Long id) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new EmployeeNotFoundException(id));
+                .orElseThrow(() -> {
+                    log.warn("Employee not found with id {} on deactivate", id);
+                    return new EmployeeNotFoundException(id);
+                });
 
         employee.setIsActive(false);
         employeeRepository.save(employee);
 
-        // Opción B: si el empleado tiene cuenta activa, se suspende automáticamente.
-        // UserRepository filtra is_active = true por @SQLRestriction, así que si ya
-        // está inactivo, findByEmployeeId devuelve empty y no hacemos nada.
         userRepository.findByEmployeeId(id).ifPresent(user -> {
             user.setIsActive(false);
             userRepository.save(user);
+            log.info("User account deactivated for employee {}", id);
         });
+
+        log.info("Employee {} deactivated", id);
     }
 
     @Transactional
     public EmployeeResponse activateEmployee(Long id) {
-        // findByIdIgnoringActive bypasea el @SQLRestriction para encontrar inactivos.
         Employee employee = employeeRepository.findByIdIgnoringActive(id)
-                .orElseThrow(() -> new EmployeeNotFoundException(id));
+                .orElseThrow(() -> {
+                    log.warn("Employee not found with id {} on activate", id);
+                    return new EmployeeNotFoundException(id);
+                });
 
         employee.setIsActive(true);
+        log.info("Employee {} activated", id);
         return toResponse(employeeRepository.save(employee));
     }
 

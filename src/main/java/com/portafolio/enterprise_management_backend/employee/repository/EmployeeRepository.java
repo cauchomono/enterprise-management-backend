@@ -16,4 +16,6 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     @Query(value = "SELECT * FROM employees WHERE id = :id", nativeQuery = true)
     Optional<Employee> findByIdIgnoringActive(@Param("id") Long id);
+
+    boolean existsByDepartmentIdAndIsActiveTrue(Long departmentId);
 }
